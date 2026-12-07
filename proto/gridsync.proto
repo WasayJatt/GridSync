@@ -1,0 +1,78 @@
+syntax = "proto3";
+
+package gridsync.v1;
+
+service RegionalNode {
+  rpc GetStatus (StatusRequest) returns (NodeStatus);
+  rpc RequestEnergy (EnergyRequest) returns (EnergyResponse);
+  rpc SubmitOffer (EnergyOffer) returns (OperationAck);
+  rpc SubmitProposal (AllocationProposal) returns (OperationAck);
+  rpc ConfirmProposal (ProposalConfirmation) returns (OperationAck);
+  rpc Heartbeat (HeartbeatRequest) returns (HeartbeatResponse);
+}
+
+message StatusRequest { string requester_node_id = 1; }
+
+message NodeStatus {
+  string node_id = 1;
+  double generation_mw = 2;
+  double demand_mw = 3;
+  double battery_energy_mwh = 4;
+  double available_support_mw = 5;
+  string status = 6;
+}
+
+message EnergyRequest {
+  string transaction_id = 1;
+  string requesting_node_id = 2;
+  double requested_power_mw = 3;
+  int64 deadline_unix_ms = 4;
+}
+
+message EnergyResponse {
+  string transaction_id = 1;
+  string responding_node_id = 2;
+  bool can_support = 3;
+  double available_power_mw = 4;
+  string reason = 5;
+}
+
+message EnergyOffer {
+  string transaction_id = 1;
+  string offering_node_id = 2;
+  double available_power_mw = 3;
+  double reserve_power_mw = 4;
+}
+
+message Allocation {
+  string provider_node_id = 1;
+  double allocated_power_mw = 2;
+}
+
+message AllocationProposal {
+  string transaction_id = 1;
+  string requesting_node_id = 2;
+  repeated Allocation allocations = 3;
+  int64 proposal_version = 4;
+}
+
+message ProposalConfirmation {
+  string transaction_id = 1;
+  string participant_node_id = 2;
+  bool accepted = 3;
+  string reason = 4;
+  int64 proposal_version = 5;
+}
+
+message OperationAck { bool accepted = 1; string message = 2; }
+
+message HeartbeatRequest {
+  string node_id = 1;
+  int64 sent_at_unix_ms = 2;
+}
+
+message HeartbeatResponse {
+  string node_id = 1;
+  int64 received_at_unix_ms = 2;
+  bool healthy = 3;
+}

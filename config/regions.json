@@ -1,0 +1,9 @@
+{
+  "simulation": {"time_step_hours": 1.0, "power_unit": "MW", "energy_unit": "MWh"},
+  "regions": [
+    {"node_id":"ISB","name":"Islamabad","host":"127.0.0.1","grpc_port":50051,"generation_mw":90,"demand_mw":120,"battery":{"capacity_mwh":100,"stored_energy_mwh":60,"max_charge_mw":20,"max_discharge_mw":20,"charge_efficiency":0.95,"discharge_efficiency":0.95,"reserve_mwh":10},"peers":["RWP","LHR","KHI"]},
+    {"node_id":"RWP","name":"Rawalpindi","host":"127.0.0.1","grpc_port":50052,"generation_mw":110,"demand_mw":95,"battery":{"capacity_mwh":80,"stored_energy_mwh":55,"max_charge_mw":15,"max_discharge_mw":15,"charge_efficiency":0.95,"discharge_efficiency":0.95,"reserve_mwh":10},"peers":["ISB","LHR","KHI"]},
+    {"node_id":"LHR","name":"Lahore","host":"127.0.0.1","grpc_port":50053,"generation_mw":130,"demand_mw":110,"battery":{"capacity_mwh":100,"stored_energy_mwh":70,"max_charge_mw":20,"max_discharge_mw":20,"charge_efficiency":0.95,"discharge_efficiency":0.95,"reserve_mwh":15},"peers":["ISB","RWP","KHI"]},
+    {"node_id":"KHI","name":"Karachi","host":"127.0.0.1","grpc_port":50054,"generation_mw":100,"demand_mw":105,"battery":{"capacity_mwh":90,"stored_energy_mwh":50,"max_charge_mw":15,"max_discharge_mw":15,"charge_efficiency":0.95,"discharge_efficiency":0.95,"reserve_mwh":10},"peers":["ISB","RWP","LHR"]}
+  ]
+}

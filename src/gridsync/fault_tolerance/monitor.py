@@ -151,3 +151,39 @@ def reconcile_transaction_records(
         None,
         "Equal-version records differ; manual or application-level resolution is required",
     )
+
+
+
+def reconcile_and_store_transaction(store, transaction_id: str, remote_record: Mapping):
+    """Reconcile a remote snapshot with local persistence and surface conflicts."""
+    if not transaction_id:
+        raise ValueError("transaction_id is required")
+    if remote_record.get("transaction_id") != transaction_id:
+        raise ValueError("Remote snapshot transaction_id does not match the requested transaction")
+
+    local_record = store.get_transaction(transaction_id)
+    result = reconcile_transaction_records(local_record, remote_record)
+
+    if result.decision == "REMOTE" and result.selected_record is not None:
+        selected = result.selected_record
+        payload = selected.get("payload")
+        if not isinstance(payload, Mapping):
+            raise ValueError("Remote transaction payload must be an object")
+        store.save_transaction(
+            transaction_id,
+            str(selected["state"]),
+            payload,
+            version=int(selected["version"]),
+        )
+        store.append_event(
+            "transaction_recovered_from_peer",
+            transaction_id,
+            {"version": int(selected["version"])},
+        )
+    elif result.decision == "CONFLICT":
+        store.append_event(
+            "transaction_reconciliation_conflict",
+            transaction_id,
+            {"reason": result.reason},
+        )
+    return result

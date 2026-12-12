@@ -3,6 +3,7 @@ from .monitor import (
     PeerMonitor,
     PeerState,
     ReconciliationResult,
+    reconcile_and_store_transaction,
     reconcile_transaction_records,
 )
 
@@ -11,5 +12,6 @@ __all__ = [
     "PeerMonitor",
     "PeerState",
     "ReconciliationResult",
+    "reconcile_and_store_transaction",
     "reconcile_transaction_records",
 ]

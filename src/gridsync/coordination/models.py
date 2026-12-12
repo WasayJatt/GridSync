@@ -88,6 +88,10 @@ class AllocationProposal:
         providers = [item.provider_node for item in self.allocations]
         if len(providers) != len(set(providers)):
             raise ValueError("A provider may appear only once in an allocation")
+        if self.requesting_node in providers:
+            raise ValueError("The requesting node cannot be an allocation provider")
+        if sum(item.allocated_power_mw for item in self.allocations) > self.requested_power_mw + 1e-9:
+            raise ValueError("Allocation total cannot exceed requested power")
 
     @property
     def total_allocated_mw(self) -> float:

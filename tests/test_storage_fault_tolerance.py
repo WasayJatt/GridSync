@@ -1,6 +1,7 @@
 from gridsync.fault_tolerance import (
     PeerMonitor,
     PeerState,
+    reconcile_and_store_transaction,
     reconcile_transaction_records,
 )
 from gridsync.storage import SQLiteStore
@@ -14,6 +15,7 @@ def test_sqlite_store_round_trips_and_rejects_stale_transaction_versions():
         assert store.save_transaction("TX-1", "PROPOSED", {"value": 1}, version=2)
         assert store.save_transaction("TX-1", "COMMITTED", {"value": 2}, version=3)
         assert not store.save_transaction("TX-1", "PROPOSED", {"value": 0}, version=1)
+        assert not store.save_transaction("TX-1", "REJECTED", {"value": 3}, version=3)
         record = store.get_transaction("TX-1")
         assert record["state"] == "COMMITTED"
         assert record["version"] == 3
@@ -46,3 +48,18 @@ def test_reconciliation_uses_version_and_exposes_equal_version_conflict():
     )
     assert conflict.decision == "CONFLICT"
     assert conflict.selected_record is None
+
+
+def test_reconciliation_restores_newer_peer_snapshot_without_silent_conflict():
+    with SQLiteStore(":memory:") as store:
+        store.save_transaction("TX-2", "PROPOSED", {"stage": "local"}, version=1)
+        remote = {
+            "transaction_id": "TX-2",
+            "state": "COMMITTED",
+            "version": 2,
+            "payload": {"stage": "remote"},
+        }
+        result = reconcile_and_store_transaction(store, "TX-2", remote)
+        assert result.decision == "REMOTE"
+        assert store.get_transaction("TX-2")["state"] == "COMMITTED"
+        assert store.list_events()[0]["event_type"] == "transaction_recovered_from_peer"

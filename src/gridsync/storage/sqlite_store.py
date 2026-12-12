@@ -152,7 +152,12 @@ class SQLiteStore:
                     version = excluded.version,
                     payload_json = excluded.payload_json,
                     updated_at = excluded.updated_at
-                WHERE excluded.version >= transactions.version
+                WHERE excluded.version > transactions.version
+                   OR (
+                        excluded.version = transactions.version
+                        AND excluded.state = transactions.state
+                        AND excluded.payload_json = transactions.payload_json
+                   )
                 """,
                 (transaction_id, state, version, self._dump(payload), created_at, now),
             )

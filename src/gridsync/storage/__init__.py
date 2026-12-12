@@ -1,1 +1,3 @@
-"""Local persistence package; owned by Hamna."""
+from .sqlite_store import SQLiteStore
+
+__all__ = ["SQLiteStore"]

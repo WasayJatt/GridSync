@@ -1,5 +1,12 @@
-# Storage module
+# Local storage
 
-Owner: Hamna.
+SQLiteStore provides per-node persistence for:
 
-Implement local SQLite persistence per regional node for node state, transaction state, identifiers and timestamps. Avoid one shared database for all nodes in the initial decentralized design.
+- Regional node snapshots.
+- Versioned transaction records and proposal payloads.
+- Peer heartbeat status.
+- Timestamped lifecycle and monitoring events.
+
+Create one database file per regional node, for example data/ISB.sqlite3 and data/RWP.sqlite3. Do not point multiple machines at the same SQLite file. WAL mode is enabled for file-backed databases. Lower transaction versions cannot overwrite a newer saved version.
+
+The monitoring API reads the local node's database. The database path is configurable through GRIDSYNC_DB_PATH.

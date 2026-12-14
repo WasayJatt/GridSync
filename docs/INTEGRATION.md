@@ -1,56 +1,37 @@
 # Implementation and integration guide
 
-## Implemented in this branch
+## Status against the proposal deliverables (§9)
 
-- Deterministic offer allocation with reserve protection and a strict request ceiling.
-- Transaction confirmation tracking, duplicate confirmation handling, rejection, deadline expiry, version tracking and abort.
-- A coordination service that gates commitment on full provider confirmation and a required electrical validation callback.
-- Process-pool scenario evaluation and sequential comparison using the same deterministic sensitivity sweep.
-- Repeated benchmark measurements with median and standard deviation.
-- SQLite storage for per-node state, versioned transactions, peer observations and event history.
-- Heartbeat tracking with HEALTHY, UNKNOWN and SUSPECTED_UNAVAILABLE states.
-- Conservative snapshot reconciliation that does not silently resolve equal-version conflicts.
-- FastAPI read-only monitoring endpoints and a responsive Next.js dashboard.
-- Tests for coordination state transitions, storage, peer timeouts, reconciliation, API responses and parallel result equivalence.
+| # | Deliverable | Where |
+|---|---|---|
+| 1 | Four independent regional nodes | `nodes/runtime.py`, `python -m gridsync.nodes`, `scripts/run_cluster.py`, `docker-compose.yml` |
+| 2 | gRPC peer-to-peer communication | `proto/gridsync.proto`, `networking/` |
+| 3 | Decentralized coordination engine | `coordination/orchestrator.py`, `provider.py`, `engine.py` |
+| 4 | Shared pandapower network model | `electrical/`, `config/network.json` |
+| 5 | Parallel processing module | `parallel/`; node process pools; `scripts/run_parallel_benchmark.py` |
+| 6 | Fault tolerance mechanisms | heartbeats, timeouts, dedup, versioning, SQLite, reconciliation, anti-entropy, fault injection |
+| 7 | Monitoring dashboard | `monitoring/api.py`, `dashboard/` |
+| 8 | Performance evaluation | `scripts/experiments.py`, `results/`, [EVALUATION.md](EVALUATION.md) |
+| 9 | Technical documentation | `README.md`, `docs/` |
+| 10 | Demonstration | `scripts/demo.py` |
 
-## Integrating networking
+## Extending the system
 
-The gRPC service should convert Protocol Buffer messages into EnergyRequest and EnergyOffer objects, then invoke CoordinationService. It should route confirmations to the transaction identified by transaction_id. The transport layer must handle RPC deadlines and duplicate message delivery. It should not commit transactions directly.
-
-## Integrating the electrical model
-
-Atif's electrical module should expose a validation function compatible with a callable that accepts AllocationProposal and returns true only when the proposed operating plan passes the agreed electrical constraints. Return false for a failed or non-convergent power-flow validation. The coordination core deliberately does not treat a basic regional power-balance check as a substitute for the shared network model.
-
-## Integrating storage and fault tolerance
-
-Instantiate SQLiteStore with a database path owned by the local node. Pass it to CoordinationService to persist transaction versions and lifecycle events. Pass it to PeerMonitor to persist peer heartbeat observations. Persist RegionalState snapshots through RegionalState.persist(store).
-
-Do not share one SQLite database file between regional nodes on different machines. Transfer reconciliation snapshots through the networking layer and call reconcile_transaction_records before applying a recovered copy. Equal-version differences require explicit conflict handling.
-
-## Monitoring API and dashboard
-
-Run the FastAPI app with GRIDSYNC_DB_PATH pointing to the local node's database. Run the Next.js dashboard with NEXT_PUBLIC_GRID_API_URL pointing to the API. Configure GRIDSYNC_CORS_ORIGINS for the dashboard origin when the ports or hosts differ.
-
-The dashboard displays data persisted by node processes. It does not fabricate regional telemetry and may remain empty until nodes publish state.
+- **New RPC or field.** Edit the proto (additive only), run `python scripts/gen_proto.py`, convert in `networking/convert.py`, handle it in `networking/server.py`, and implement it in `RegionalNode`.
+- **Different allocation strategy.** Replace `allocate_offers`. `CoordinationService` keeps the commit gate unchanged.
+- **Richer electrical model.** Extend `build_net` and `validate_plan`. Keep the function pure so it can run in the process pool.
+- **More regions.** Add entries to `config/regions.json` and buses or lines to `config/network.json`. No code changes are needed.
 
 ## Verification
 
-Run:
-
 ```bash
 pip install -e ".[dev]"
-pytest -q
-python scripts/run_coordination_demo.py
-python scripts/run_parallel_benchmark.py
+ruff check src scripts tests
+python scripts/gen_proto.py --check
+pytest -q                                  # unit + 4-node gRPC integration
+python scripts/run_cluster.py --fresh --tick 3 --duration 30
+cd dashboard && npm ci && npm run typecheck && npm run build
+docker compose up --build
 ```
 
-For the dashboard:
-
-```bash
-cd dashboard
-npm install
-npm run typecheck
-npm run build
-```
-
-The benchmark must be run on the target hardware. Record actual median times, process count, scenario count, samples per scenario and hardware details in the final report. Do not present expected speedup as a measured result.
+Run benchmarks and experiments on the target hardware. Report the measured medians, process counts, workload sizes and hardware; do not present expected speedup as a measured result.

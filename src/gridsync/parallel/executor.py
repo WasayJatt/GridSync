@@ -1,5 +1,6 @@
 from collections.abc import Iterable
 from concurrent.futures import ProcessPoolExecutor
+
 from .scenarios import Scenario, ScenarioResult, evaluate_scenario
 
 

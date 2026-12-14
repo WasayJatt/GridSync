@@ -1,0 +1,57 @@
+# Four independent regional nodes + dashboard.
+#   docker compose up --build
+#   dashboard: http://localhost:3000   node APIs: http://localhost:8001..8004
+x-node: &node
+  image: gridsync-node:latest
+  restart: unless-stopped
+  environment: &node-env
+    GRIDSYNC_HOST_ISB: isb
+    GRIDSYNC_HOST_RWP: rwp
+    GRIDSYNC_HOST_LHR: lhr
+    GRIDSYNC_HOST_KHI: khi
+    GRIDSYNC_BIND: 0.0.0.0
+    GRIDSYNC_LOG_FORMAT: json
+    GRIDSYNC_TICK_SECONDS: "5"
+    GRIDSYNC_CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+
+services:
+  isb:
+    <<: *node
+    build: .  # builds gridsync-node:latest once; the other regions reuse it
+    command: ["--id", "ISB", "--db", "/app/data/ISB.sqlite3"]
+    environment: { <<: *node-env, API_PORT: "8001" }
+    ports: ["8001:8001"]
+    volumes: ["isb-data:/app/data"]
+  rwp:
+    <<: *node
+    command: ["--id", "RWP", "--db", "/app/data/RWP.sqlite3"]
+    environment: { <<: *node-env, API_PORT: "8002" }
+    ports: ["8002:8002"]
+    volumes: ["rwp-data:/app/data"]
+  lhr:
+    <<: *node
+    command: ["--id", "LHR", "--db", "/app/data/LHR.sqlite3"]
+    environment: { <<: *node-env, API_PORT: "8003" }
+    ports: ["8003:8003"]
+    volumes: ["lhr-data:/app/data"]
+  khi:
+    <<: *node
+    command: ["--id", "KHI", "--db", "/app/data/KHI.sqlite3"]
+    environment: { <<: *node-env, API_PORT: "8004" }
+    ports: ["8004:8004"]
+    volumes: ["khi-data:/app/data"]
+
+  dashboard:
+    build:
+      context: ./dashboard
+      args:
+        # Resolved by the browser, so these are host-published ports.
+        NEXT_PUBLIC_GRID_NODES: ISB=http://localhost:8001,RWP=http://localhost:8002,LHR=http://localhost:8003,KHI=http://localhost:8004
+    ports: ["3000:3000"]
+    depends_on: [isb, rwp, lhr, khi]
+
+volumes:
+  isb-data:
+  rwp-data:
+  lhr-data:
+  khi-data:

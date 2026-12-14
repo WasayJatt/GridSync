@@ -1,9 +1,10 @@
 import json
 import sqlite3
-from datetime import datetime, timezone
+from collections.abc import Mapping
+from datetime import UTC, datetime
 from pathlib import Path
 from threading import RLock
-from typing import Any, Mapping
+from typing import Any
 
 
 def _json_default(value: Any):
@@ -17,8 +18,11 @@ def _json_default(value: Any):
     raise TypeError(f"Cannot serialize {type(value).__name__}")
 
 
+SCHEMA_VERSION = 2
+
+
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 class SQLiteStore:
@@ -74,8 +78,32 @@ class SQLiteStore:
                 );
                 CREATE INDEX IF NOT EXISTS idx_events_timestamp
                     ON events(timestamp DESC);
+                CREATE TABLE IF NOT EXISTS validation_results (
+                    transaction_id TEXT PRIMARY KEY,
+                    valid INTEGER NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    timestamp TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS metric_snapshots (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    kind TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    timestamp TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_metric_snapshots_kind
+                    ON metric_snapshots(kind, id DESC);
+                CREATE TABLE IF NOT EXISTS node_history (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    node_id TEXT NOT NULL,
+                    sim_interval INTEGER NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    timestamp TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_node_history_node
+                    ON node_history(node_id, id DESC);
                 """
             )
+            self._connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
     @staticmethod
     def _dump(payload: Mapping[str, Any] | list | tuple) -> str:
@@ -283,6 +311,130 @@ class SQLiteStore:
                 "timestamp": row["timestamp"],
             }
             for row in rows
+        ]
+
+    def schema_version(self) -> int:
+        with self._lock:
+            return int(self._connection.execute("PRAGMA user_version").fetchone()[0])
+
+    def transactions_involving(self, node_id: str, limit: int = 200) -> list[dict]:
+        """Transactions where node_id is the requester or an allocation provider."""
+        result = []
+        for record in self.list_transactions(limit=1000):
+            payload = record["payload"]
+            providers = {a.get("provider_node") for a in payload.get("allocations", [])}
+            if payload.get("requesting_node") == node_id or node_id in providers:
+                result.append(record)
+                if len(result) >= limit:
+                    break
+        return result
+
+    def save_validation_result(self, transaction_id: str, valid: bool, payload: Mapping[str, Any]) -> None:
+        if not transaction_id:
+            raise ValueError("transaction_id is required")
+        with self._lock, self._connection:
+            self._connection.execute(
+                """
+                INSERT INTO validation_results(transaction_id, valid, payload_json, timestamp)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(transaction_id) DO UPDATE SET
+                    valid = excluded.valid,
+                    payload_json = excluded.payload_json,
+                    timestamp = excluded.timestamp
+                """,
+                (transaction_id, int(bool(valid)), self._dump(payload), _now()),
+            )
+
+    def list_validation_results(self, limit: int = 100) -> list[dict]:
+        if not 1 <= limit <= 1000:
+            raise ValueError("limit must be between 1 and 1000")
+        with self._lock:
+            rows = self._connection.execute(
+                "SELECT transaction_id, valid, payload_json, timestamp FROM validation_results "
+                "ORDER BY timestamp DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return [
+            {
+                "transaction_id": row["transaction_id"],
+                "valid": bool(row["valid"]),
+                **self._load(row["payload_json"]),
+                "timestamp": row["timestamp"],
+            }
+            for row in rows
+        ]
+
+    def append_metric_snapshot(self, kind: str, payload: Mapping[str, Any], keep: int = 500) -> None:
+        if not kind:
+            raise ValueError("kind is required")
+        with self._lock, self._connection:
+            self._connection.execute(
+                "INSERT INTO metric_snapshots(kind, payload_json, timestamp) VALUES (?, ?, ?)",
+                (kind, self._dump(payload), _now()),
+            )
+            self._connection.execute(
+                """
+                DELETE FROM metric_snapshots WHERE kind = ? AND id NOT IN (
+                    SELECT id FROM metric_snapshots WHERE kind = ? ORDER BY id DESC LIMIT ?
+                )
+                """,
+                (kind, kind, keep),
+            )
+
+    def latest_metric_snapshot(self, kind: str) -> dict | None:
+        with self._lock:
+            row = self._connection.execute(
+                "SELECT payload_json, timestamp FROM metric_snapshots WHERE kind = ? "
+                "ORDER BY id DESC LIMIT 1",
+                (kind,),
+            ).fetchone()
+        if row is None:
+            return None
+        return {"kind": kind, **self._load(row["payload_json"]), "timestamp": row["timestamp"]}
+
+    def list_metric_snapshots(self, kind: str, limit: int = 100) -> list[dict]:
+        if not 1 <= limit <= 1000:
+            raise ValueError("limit must be between 1 and 1000")
+        with self._lock:
+            rows = self._connection.execute(
+                "SELECT payload_json, timestamp FROM metric_snapshots WHERE kind = ? "
+                "ORDER BY id DESC LIMIT ?",
+                (kind, limit),
+            ).fetchall()
+        return [{"kind": kind, **self._load(r["payload_json"]), "timestamp": r["timestamp"]} for r in rows]
+
+    def append_node_history(self, node_id: str, sim_interval: int, payload: Mapping[str, Any],
+                            keep: int = 500) -> None:
+        with self._lock, self._connection:
+            self._connection.execute(
+                "INSERT INTO node_history(node_id, sim_interval, payload_json, timestamp) "
+                "VALUES (?, ?, ?, ?)",
+                (node_id, sim_interval, self._dump(payload), _now()),
+            )
+            self._connection.execute(
+                """
+                DELETE FROM node_history WHERE node_id = ? AND id NOT IN (
+                    SELECT id FROM node_history WHERE node_id = ? ORDER BY id DESC LIMIT ?
+                )
+                """,
+                (node_id, node_id, keep),
+            )
+
+    def list_node_history(self, node_id: str | None = None, limit: int = 200) -> list[dict]:
+        if not 1 <= limit <= 2000:
+            raise ValueError("limit must be between 1 and 2000")
+        query = "SELECT node_id, sim_interval, payload_json, timestamp FROM node_history"
+        params: tuple = ()
+        if node_id:
+            query += " WHERE node_id = ?"
+            params = (node_id,)
+        query += " ORDER BY id DESC LIMIT ?"
+        with self._lock:
+            rows = self._connection.execute(query, params + (limit,)).fetchall()
+        return [
+            {"node_id": r["node_id"], "sim_interval": r["sim_interval"], **self._load(r["payload_json"]),
+             "timestamp": r["timestamp"]}
+            for r in reversed(rows)
         ]
 
     def close(self) -> None:

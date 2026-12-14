@@ -1,0 +1,22 @@
+{
+  "description": "Shared logical interconnected network used to validate proposed operating plans. Simulation only.",
+  "base_kv": 220.0,
+  "slack_bus": "LHR",
+  "power_factor": 0.95,
+  "limits": {
+    "min_vm_pu": 0.95,
+    "max_vm_pu": 1.05,
+    "max_line_loading_percent": 100.0
+  },
+  "line_defaults": {
+    "r_ohm_per_km": 0.06,
+    "x_ohm_per_km": 0.40,
+    "c_nf_per_km": 0.0
+  },
+  "lines": [
+    {"name": "ISB-RWP", "from": "ISB", "to": "RWP", "length_km": 15,   "max_i_ka": 0.40},
+    {"name": "ISB-LHR", "from": "ISB", "to": "LHR", "length_km": 380,  "max_i_ka": 0.25},
+    {"name": "RWP-LHR", "from": "RWP", "to": "LHR", "length_km": 370,  "max_i_ka": 0.20},
+    {"name": "LHR-KHI", "from": "LHR", "to": "KHI", "length_km": 1200, "max_i_ka": 0.06}
+  ]
+}

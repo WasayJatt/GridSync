@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from .models import AllocationProposal, TransactionState
+from datetime import UTC, datetime
 
+from .models import AllocationProposal, TransactionState
 
 _TERMINAL_STATES = {
     TransactionState.COMMITTED,
@@ -19,8 +19,10 @@ class Transaction:
     participant_confirmations: dict[str, bool] = field(default_factory=dict)
     state: TransactionState = TransactionState.PROPOSED
     version: int = 1
-    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     events: list[dict] = field(default_factory=list)
+    # Application context carried in snapshots (e.g. the simulation interval).
+    metadata: dict = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if self.version <= 0:
@@ -40,7 +42,7 @@ class Transaction:
     def _record(self, event_type: str, details: dict | None = None) -> None:
         self.events.append({
             "event_type": event_type,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": datetime.now(UTC).isoformat(),
             "details": details or {},
         })
 
@@ -49,7 +51,7 @@ class Transaction:
         self._record(event_type, details)
 
     def _expire_if_due(self, now: datetime | None = None) -> bool:
-        current = now or datetime.now(timezone.utc)
+        current = now or datetime.now(UTC)
         if current.tzinfo is None:
             raise ValueError("now must be timezone-aware")
         if self.deadline_at is None or current < self.deadline_at:
@@ -140,4 +142,5 @@ class Transaction:
             "created_at": self.created_at.isoformat(),
             "deadline_at": self.deadline_at.isoformat() if self.deadline_at else None,
             "events": list(self.events),
+            "metadata": dict(self.metadata),
         }

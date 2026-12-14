@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -70,7 +70,7 @@ def test_duplicate_confirmation_is_idempotent_but_conflict_rejects():
 def test_expired_transaction_cannot_receive_confirmation():
     transaction = Transaction(
         build_proposal(make_request(), make_offers()),
-        deadline_at=datetime.now(timezone.utc) - timedelta(seconds=1),
+        deadline_at=datetime.now(UTC) - timedelta(seconds=1),
     )
     with pytest.raises(ValueError, match="expired"):
         transaction.record_confirmation("RWP", True)

@@ -1,9 +1,21 @@
 {
-  "simulation": {"time_step_hours": 1.0, "power_unit": "MW", "energy_unit": "MWh"},
+  "simulation": {
+    "time_step_hours": 1.0,
+    "power_unit": "MW",
+    "energy_unit": "MWh",
+    "tick_seconds": 5.0,
+    "start_hour": 16,
+    "seed": 7,
+    "heartbeat_interval_seconds": 1.0,
+    "heartbeat_timeout_seconds": 4.0,
+    "rpc_timeout_seconds": 2.0,
+    "transaction_deadline_seconds": 8.0,
+    "min_request_mw": 0.5
+  },
   "regions": [
-    {"node_id":"ISB","name":"Islamabad","host":"127.0.0.1","grpc_port":50051,"generation_mw":90,"demand_mw":120,"battery":{"capacity_mwh":100,"stored_energy_mwh":60,"max_charge_mw":20,"max_discharge_mw":20,"charge_efficiency":0.95,"discharge_efficiency":0.95,"reserve_mwh":10},"peers":["RWP","LHR","KHI"]},
-    {"node_id":"RWP","name":"Rawalpindi","host":"127.0.0.1","grpc_port":50052,"generation_mw":110,"demand_mw":95,"battery":{"capacity_mwh":80,"stored_energy_mwh":55,"max_charge_mw":15,"max_discharge_mw":15,"charge_efficiency":0.95,"discharge_efficiency":0.95,"reserve_mwh":10},"peers":["ISB","LHR","KHI"]},
-    {"node_id":"LHR","name":"Lahore","host":"127.0.0.1","grpc_port":50053,"generation_mw":130,"demand_mw":110,"battery":{"capacity_mwh":100,"stored_energy_mwh":70,"max_charge_mw":20,"max_discharge_mw":20,"charge_efficiency":0.95,"discharge_efficiency":0.95,"reserve_mwh":15},"peers":["ISB","RWP","KHI"]},
-    {"node_id":"KHI","name":"Karachi","host":"127.0.0.1","grpc_port":50054,"generation_mw":100,"demand_mw":105,"battery":{"capacity_mwh":90,"stored_energy_mwh":50,"max_charge_mw":15,"max_discharge_mw":15,"charge_efficiency":0.95,"discharge_efficiency":0.95,"reserve_mwh":10},"peers":["ISB","RWP","LHR"]}
+    {"node_id":"ISB","name":"Islamabad","host":"127.0.0.1","grpc_port":50051,"api_port":8001,"generation_mw":90,"demand_mw":120,"reserve_margin_mw":3,"renewable":{"solar_mw":25,"wind_mw":0},"battery":{"capacity_mwh":100,"stored_energy_mwh":60,"max_charge_mw":20,"max_discharge_mw":20,"charge_efficiency":0.95,"discharge_efficiency":0.95,"reserve_mwh":10},"peers":["RWP","LHR","KHI"]},
+    {"node_id":"RWP","name":"Rawalpindi","host":"127.0.0.1","grpc_port":50052,"api_port":8002,"generation_mw":110,"demand_mw":95,"reserve_margin_mw":3,"renewable":{"solar_mw":10,"wind_mw":0},"battery":{"capacity_mwh":80,"stored_energy_mwh":55,"max_charge_mw":15,"max_discharge_mw":15,"charge_efficiency":0.95,"discharge_efficiency":0.95,"reserve_mwh":10},"peers":["ISB","LHR","KHI"]},
+    {"node_id":"LHR","name":"Lahore","host":"127.0.0.1","grpc_port":50053,"api_port":8003,"generation_mw":130,"demand_mw":110,"reserve_margin_mw":4,"renewable":{"solar_mw":20,"wind_mw":0},"battery":{"capacity_mwh":100,"stored_energy_mwh":70,"max_charge_mw":20,"max_discharge_mw":20,"charge_efficiency":0.95,"discharge_efficiency":0.95,"reserve_mwh":15},"peers":["ISB","RWP","KHI"]},
+    {"node_id":"KHI","name":"Karachi","host":"127.0.0.1","grpc_port":50054,"api_port":8004,"generation_mw":100,"demand_mw":105,"reserve_margin_mw":3,"renewable":{"solar_mw":15,"wind_mw":20},"battery":{"capacity_mwh":90,"stored_energy_mwh":50,"max_charge_mw":15,"max_discharge_mw":15,"charge_efficiency":0.95,"discharge_efficiency":0.95,"reserve_mwh":10},"peers":["ISB","RWP","LHR"]}
   ]
 }

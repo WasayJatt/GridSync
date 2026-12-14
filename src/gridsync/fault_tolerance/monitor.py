@@ -1,8 +1,8 @@
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
-from time import monotonic, time
 from threading import RLock
-from typing import Mapping
+from time import monotonic, time
 
 
 class PeerState(StrEnum):

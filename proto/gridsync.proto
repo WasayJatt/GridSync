@@ -2,13 +2,31 @@ syntax = "proto3";
 
 package gridsync.v1;
 
+// Peer-to-peer service exposed by every regional node.
+//
+// Compatibility rule: never renumber or reuse a field number. New fields and
+// RPCs are additive. Every transaction message carries a transaction_id and a
+// Lamport timestamp so receivers can deduplicate and order events.
 service RegionalNode {
   rpc GetStatus (StatusRequest) returns (NodeStatus);
+
+  // Negotiation (proposal section 6.3).
+  // RequestEnergy is answered with the responder's offer (steps 2-4).
   rpc RequestEnergy (EnergyRequest) returns (EnergyResponse);
+  // Asynchronous offer delivery; kept for compatibility, RequestEnergy's
+  // response is the primary offer path.
   rpc SubmitOffer (EnergyOffer) returns (OperationAck);
+  // The ack's `accepted` flag is the participant's confirmation (step 6).
   rpc SubmitProposal (AllocationProposal) returns (OperationAck);
+  // Late or asynchronous confirmation for a previously received proposal.
   rpc ConfirmProposal (ProposalConfirmation) returns (OperationAck);
+  // Final transaction outcome so participants apply or release capacity (step 9).
+  rpc NotifyOutcome (TransactionOutcome) returns (OperationAck);
+
+  // Fault tolerance (proposal section 6.6).
   rpc Heartbeat (HeartbeatRequest) returns (HeartbeatResponse);
+  rpc GetTransaction (TransactionQuery) returns (TransactionSnapshot);
+  rpc ListTransactions (SnapshotQuery) returns (TransactionSnapshotList);
 }
 
 message StatusRequest { string requester_node_id = 1; }
@@ -20,6 +38,14 @@ message NodeStatus {
   double battery_energy_mwh = 4;
   double available_support_mw = 5;
   string status = 6;
+  double renewable_mw = 7;
+  double battery_capacity_mwh = 8;
+  double imports_mw = 9;
+  double exports_mw = 10;
+  double power_balance_mw = 11;
+  int64 sim_interval = 12;
+  double battery_discharge_mw = 13;
+  double battery_charge_mw = 14;
 }
 
 message EnergyRequest {
@@ -27,6 +53,10 @@ message EnergyRequest {
   string requesting_node_id = 2;
   double requested_power_mw = 3;
   int64 deadline_unix_ms = 4;
+  uint64 lamport = 5;
+  int64 sent_at_unix_ms = 6;
+  // Simulation interval the support is requested for.
+  int64 sim_interval = 7;
 }
 
 message EnergyResponse {
@@ -35,6 +65,8 @@ message EnergyResponse {
   bool can_support = 3;
   double available_power_mw = 4;
   string reason = 5;
+  double reserve_power_mw = 6;
+  uint64 lamport = 7;
 }
 
 message EnergyOffer {
@@ -42,6 +74,7 @@ message EnergyOffer {
   string offering_node_id = 2;
   double available_power_mw = 3;
   double reserve_power_mw = 4;
+  uint64 lamport = 5;
 }
 
 message Allocation {
@@ -54,6 +87,10 @@ message AllocationProposal {
   string requesting_node_id = 2;
   repeated Allocation allocations = 3;
   int64 proposal_version = 4;
+  double requested_power_mw = 5;
+  int64 deadline_unix_ms = 6;
+  uint64 lamport = 7;
+  int64 sim_interval = 8;
 }
 
 message ProposalConfirmation {
@@ -62,17 +99,63 @@ message ProposalConfirmation {
   bool accepted = 3;
   string reason = 4;
   int64 proposal_version = 5;
+  uint64 lamport = 6;
 }
 
-message OperationAck { bool accepted = 1; string message = 2; }
+message OperationAck {
+  bool accepted = 1;
+  string message = 2;
+  uint64 lamport = 3;
+  string responder_node_id = 4;
+}
+
+message TransactionOutcome {
+  string transaction_id = 1;
+  string requesting_node_id = 2;
+  // Terminal TransactionState name, e.g. COMMITTED or VALIDATION_FAILED.
+  string state = 3;
+  int64 version = 4;
+  repeated Allocation allocations = 5;
+  int64 sim_interval = 6;
+  uint64 lamport = 7;
+  // Requester's authoritative transaction record (JSON object).
+  string payload_json = 8;
+}
 
 message HeartbeatRequest {
   string node_id = 1;
   int64 sent_at_unix_ms = 2;
+  uint64 lamport = 3;
+  NodeStatus status = 4;
 }
 
 message HeartbeatResponse {
   string node_id = 1;
   int64 received_at_unix_ms = 2;
   bool healthy = 3;
+  uint64 lamport = 4;
+  NodeStatus status = 5;
 }
+
+message TransactionQuery {
+  string transaction_id = 1;
+  string requester_node_id = 2;
+}
+
+message TransactionSnapshot {
+  bool found = 1;
+  string transaction_id = 2;
+  string state = 3;
+  int64 version = 4;
+  // JSON object as stored by the owning node.
+  string payload_json = 5;
+}
+
+message SnapshotQuery {
+  string requester_node_id = 1;
+  // Only transactions in which this node is requester or provider.
+  string involving_node_id = 2;
+  int32 limit = 3;
+}
+
+message TransactionSnapshotList { repeated TransactionSnapshot snapshots = 1; }

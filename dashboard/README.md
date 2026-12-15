@@ -1,39 +1,23 @@
 # GridSync dashboard
 
-Next.js and React monitoring interface for the GridSync simulation. The dashboard is read-only and does not make regional dispatch decisions.
+This is the read-only cluster monitor (Next.js, React Flow, Plotly). It polls every node's monitoring API every 3 s and merges the results. It never issues allocation decisions.
 
-## Requirements
-
-- Node.js 20 or later
-- Python environment with GridSync installed
-- GridSync Monitoring API running on port 8000
-
-## Run locally
-
-From the repository root:
-
-```powershell
-cd dashboard
+```bash
 npm install
-$env:NEXT_PUBLIC_GRID_API_URL = "http://127.0.0.1:8000"
-npm run dev
+npm run dev                # http://localhost:3000
 ```
 
-Open http://localhost:3000.
+The node APIs are configured with `NEXT_PUBLIC_GRID_NODES`. The default is `ISB=http://127.0.0.1:8001,RWP=http://127.0.0.1:8002,LHR=http://127.0.0.1:8003,KHI=http://127.0.0.1:8004`.
 
-In a second terminal, from the repository root, run the monitoring API:
-
-```powershell
-$env:GRIDSYNC_DB_PATH = "data/gridsync-monitoring.sqlite3"
-python -m uvicorn gridsync.monitoring.api:app --reload --port 8000
-```
-
-## API integration
-
-The dashboard reads the health, summary, nodes, transactions, peers and events API routes. It refreshes every five seconds. The API reads the local node's SQLite database; each regional node should use its own database file and publish monitoring snapshots through the monitoring integration.
-
-Set NEXT_PUBLIC_GRID_API_URL at build time when the API is hosted at a different address. Set GRIDSYNC_CORS_ORIGINS on the API to the dashboard origin.
-
-## Dashboard scope
-
-Shows regional generation-demand balance, battery energy, node status, peer heartbeat status, transaction state and recent audit events. An empty view means no state has been written to the configured database yet. It does not synthesize or display placeholder node telemetry.
+Panels:
+- KPIs
+- region cards showing the §6.1 balance
+- network topology, with line loading and flows from the latest validated plan
+- power profile
+- battery state of charge
+- p95 latency per RPC
+- merged transactions
+- electrical validations
+- peer health matrix
+- measured parallel speedup
+- event stream

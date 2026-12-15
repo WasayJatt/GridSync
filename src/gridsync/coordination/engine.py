@@ -1,5 +1,5 @@
 from collections.abc import Callable, Iterable
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from .allocator import allocate_offers
 from .models import AllocationProposal, EnergyOffer, EnergyRequest
@@ -26,13 +26,15 @@ class CoordinationService:
         self._transactions: dict[str, Transaction] = {}
         self._persisted_event_counts: dict[str, int] = {}
 
-    def start(self, request: EnergyRequest, offers: Iterable[EnergyOffer]) -> Transaction:
+    def start(self, request: EnergyRequest, offers: Iterable[EnergyOffer],
+              metadata: dict | None = None) -> Transaction:
         if request.transaction_id in self._transactions:
             raise ValueError(f"Duplicate transaction_id: {request.transaction_id}")
         proposal = build_proposal(request, offers)
         transaction = Transaction(
             proposal=proposal,
-            deadline_at=datetime.now(timezone.utc) + timedelta(seconds=request.deadline_seconds),
+            deadline_at=datetime.now(UTC) + timedelta(seconds=request.deadline_seconds),
+            metadata=dict(metadata or {}),
         )
         self._transactions[request.transaction_id] = transaction
         self._persist(transaction)
@@ -65,6 +67,15 @@ class CoordinationService:
         transaction.commit_after_validation(valid)
         self._persist(transaction)
         return transaction
+
+    def abort(self, transaction_id: str, reason: str) -> Transaction:
+        transaction = self.get(transaction_id)
+        transaction.abort(reason)
+        self._persist(transaction)
+        return transaction
+
+    def transactions(self) -> list[Transaction]:
+        return list(self._transactions.values())
 
     def expire_due_transactions(self) -> list[str]:
         expired = []

@@ -26,3 +26,6 @@ node_modules/
 .next/
 out/
 dashboard/.env.local
+results/runs/
+dashboard/tsconfig.tsbuildinfo
+dashboard/next-env.d.ts

@@ -5,8 +5,8 @@ from gridsync.parallel import (
     calculate_efficiency,
     calculate_speedup,
     evaluate_parallel,
-    evaluate_sequential,
     evaluate_scenario,
+    evaluate_sequential,
 )
 
 
